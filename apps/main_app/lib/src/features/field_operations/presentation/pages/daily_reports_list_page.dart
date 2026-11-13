@@ -9,8 +9,15 @@ import 'package:noel_ui_components/noel_ui_components.dart';
 
 class DailyReportsListPage extends ConsumerStatefulWidget {
   final String projectId;
+  final DailyExecutionService? executionService;
+  final AccessContext? accessContext;
 
-  const DailyReportsListPage({super.key, required this.projectId});
+  const DailyReportsListPage({
+    super.key,
+    required this.projectId,
+    this.executionService,
+    this.accessContext,
+  });
 
   @override
   ConsumerState<DailyReportsListPage> createState() =>
@@ -39,8 +46,12 @@ class _DailyReportsListPageState extends ConsumerState<DailyReportsListPage> {
       _error = null;
     });
     try {
-      final service = DailyExecutionService(Supabase.instance.client);
-      final access = await AccessService(Supabase.instance.client).load();
+      final service =
+          widget.executionService ??
+          DailyExecutionService(Supabase.instance.client);
+      final access =
+          widget.accessContext ??
+          await AccessService(Supabase.instance.client).load();
       final reports = await service.reports(widget.projectId);
       final crewStatuses = <String, List<String>>{};
       if ((access.isAdmin || access.isSupervisor) && reports.isNotEmpty) {
@@ -58,16 +69,20 @@ class _DailyReportsListPageState extends ConsumerState<DailyReportsListPage> {
               .add(section['status'] as String);
         }
       }
-      final entry = await service.entry(
-        widget.projectId,
-        DateTime.now().toIso8601String().split('T')[0],
+      // Opening the project is independent from permission to report today.
+      // The report APIs validate each record's date separately.
+      final projects = await service.projects();
+      final project = projects.firstWhere(
+        (p) => p['id'] == widget.projectId,
+        orElse: () =>
+            throw StateError('Project is not assigned to your account.'),
       );
 
       if (!mounted) return;
       setState(() {
         _reports = reports;
         _crewStatuses = crewStatuses;
-        _project = Map<String, dynamic>.from(entry['project'] as Map);
+        _project = project;
         _isAdmin = access.isAdmin || access.isSupervisor;
         _isForeman = access.isForeman;
         _canDelete = access.isAdmin;
@@ -206,6 +221,20 @@ class _DailyReportsListPageState extends ConsumerState<DailyReportsListPage> {
     }
   }
 
+  Future<void> _newReport() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+      helpText: 'Choose a date within your assignment period',
+    );
+    if (date == null || !mounted) return;
+    final day = date.toIso8601String().split('T')[0];
+    await context.push('/projects/${widget.projectId}/daily-report?date=$day');
+    if (mounted) _loadData();
+  }
+
   Color _statusColor(String? status) {
     switch (status) {
       case 'draft':
@@ -281,12 +310,7 @@ class _DailyReportsListPageState extends ConsumerState<DailyReportsListPage> {
       floatingActionButton: _project?['status'] != 'active'
           ? null
           : FloatingActionButton.extended(
-              onPressed: () async {
-                await context.push(
-                  '/projects/${widget.projectId}/daily-report',
-                );
-                if (mounted) _loadData();
-              },
+              onPressed: _newReport,
               icon: const Icon(Icons.add),
               label: const Text('New Report'),
               backgroundColor: AppTheme.primaryGreen,
@@ -328,7 +352,10 @@ class _DailyReportsListPageState extends ConsumerState<DailyReportsListPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Tap the button below to create your first report',
+            _isForeman
+                ? 'Choose a report date within your project and crew assignment periods.'
+                : 'Choose a report date within your project assignment period.',
+            textAlign: TextAlign.center,
             style: GoogleFonts.manrope(color: AppTheme.slate400),
           ),
         ],

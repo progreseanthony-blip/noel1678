@@ -180,6 +180,7 @@ final goRouter = GoRouter(
       builder: (context, state) => DailyReportWizardPage(
         projectId: state.pathParameters['id']!,
         reportId: state.uri.queryParameters['reportId'],
+        initialDate: state.uri.queryParameters['date'],
       ),
     ),
     GoRoute(

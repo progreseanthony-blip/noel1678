@@ -5,12 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:noel_data/noel_data.dart';
 import 'package:noel_app/src/features/field_operations/presentation/pages/daily_report_wizard_page.dart';
+import 'package:noel_app/src/features/field_operations/presentation/pages/daily_reports_list_page.dart';
 import 'package:noel_app/src/features/field_operations/presentation/widgets/step_general_info.dart';
 import 'package:noel_app/src/features/field_operations/presentation/widgets/step_labor.dart';
 import 'package:noel_app/src/features/field_operations/presentation/widgets/step_review_sign.dart';
 
 class FakeExecution extends DailyExecutionService {
-  FakeExecution() : super(SupabaseClient('http://localhost', 'test-key', authOptions: const AuthClientOptions(autoRefreshToken: false)));
+  FakeExecution()
+    : super(
+        SupabaseClient(
+          'http://localhost',
+          'test-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        ),
+      );
   final saved = <Map<String, dynamic>>[];
   final requests = <String>[];
   bool failSave = false;
@@ -25,11 +33,24 @@ class FakeExecution extends DailyExecutionService {
   @override
   String? get currentUserId => 'foreman';
   @override
-  Future<Map<String, dynamic>> breakContext(String project, String day, String crew) async => {};
+  Future<Map<String, dynamic>> breakContext(
+    String project,
+    String day,
+    String crew,
+  ) async => {};
   @override
-  Future<Map<String, dynamic>> transferContext(String project, String day, String? crew) async =>
-      {'crews': [{'id': 'a', 'name': 'Cuadrilla A'}, {'id': 'b', 'name': 'Cuadrilla B'}],
-       'labor': [], 'transfers': []};
+  Future<Map<String, dynamic>> transferContext(
+    String project,
+    String day,
+    String? crew,
+  ) async => {
+    'crews': [
+      {'id': 'a', 'name': 'Cuadrilla A'},
+      {'id': 'b', 'name': 'Cuadrilla B'},
+    ],
+    'labor': [],
+    'transfers': [],
+  };
 
   @override
   Future<Map<String, dynamic>> entry(
@@ -70,16 +91,18 @@ class FakeExecution extends DailyExecutionService {
   ) async {
     requests.add('workspace:$day:$crewId');
     return {
-      'section': !sectionExists ? null : {
-        'id': 'section-$crewId',
-        'daily_report_id': 'report',
-        'crew_id': crewId,
-        'status': sectionStatus,
-        'revision': saved.length,
-        'notes': notes[crewId],
-        'signature_points': signature,
-        'evidence_photos': photos,
-      },
+      'section': !sectionExists
+          ? null
+          : {
+              'id': 'section-$crewId',
+              'daily_report_id': 'report',
+              'crew_id': crewId,
+              'status': sectionStatus,
+              'revision': saved.length,
+              'notes': notes[crewId],
+              'signature_points': signature,
+              'evidence_photos': photos,
+            },
       'sections': [],
       'workers': [],
       'planned_labor': [],
@@ -93,10 +116,20 @@ class FakeExecution extends DailyExecutionService {
   }
 
   @override
-  Future<Map<String, dynamic>> open(String projectId, String day, String crewId) async {
+  Future<Map<String, dynamic>> open(
+    String projectId,
+    String day,
+    String crewId,
+  ) async {
     opens++;
     sectionExists = true;
-    return {'id': 'section-$crewId', 'daily_report_id': 'report', 'crew_id': crewId, 'revision': 0, 'status': 'draft'};
+    return {
+      'id': 'section-$crewId',
+      'daily_report_id': 'report',
+      'crew_id': crewId,
+      'revision': 0,
+      'status': 'draft',
+    };
   }
 
   @override
@@ -135,7 +168,27 @@ class FakeExecution extends DailyExecutionService {
   }
 }
 
-Future<void> showWizard(WidgetTester tester, FakeExecution service) async {
+class ProjectListExecution extends FakeExecution {
+  @override
+  Future<List<Map<String, dynamic>>> projects() async {
+    requests.add('projects');
+    return [
+      {'id': 'project', 'title': 'Historical project', 'status': 'active'},
+    ];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> reports(String projectId) async {
+    requests.add('reports:$projectId');
+    return [];
+  }
+}
+
+Future<void> showWizard(
+  WidgetTester tester,
+  FakeExecution service, {
+  String? initialDate,
+}) async {
   tester.view.physicalSize = const Size(1400, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -145,6 +198,7 @@ Future<void> showWizard(WidgetTester tester, FakeExecution service) async {
       child: MaterialApp(
         home: DailyReportWizardPage(
           projectId: 'project',
+          initialDate: initialDate,
           executionService: service,
           accessContext: const AccessContext(
             role: 'Foreman',
@@ -169,6 +223,61 @@ Future<void> selectCrew(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final role in ['Foreman', 'Supervisor']) {
+    testWidgets(
+      '$role opens associated project without authorization for today',
+      (tester) async {
+        final service = ProjectListExecution()..failEntry = true;
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: DailyReportsListPage(
+                projectId: 'project',
+                executionService: service,
+                accessContext: AccessContext(role: role, projects: {'project'}),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Daily Reports — Historical project'), findsOneWidget);
+        expect(find.text('No daily reports yet'), findsOneWidget);
+        expect(find.text('New Report'), findsOneWidget);
+        expect(service.requests, ['reports:project', 'projects']);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('new report loads the chosen record date instead of today', (
+    tester,
+  ) async {
+    final service = FakeExecution();
+    await showWizard(tester, service, initialDate: '2026-11-05');
+    expect(service.requests.first, 'entry:2026-11-05');
+    expect(service.requests, contains('workspace:2026-11-05:a'));
+    expect(find.text('2026-11-05'), findsWidgets);
+  });
+
+  testWidgets(
+    'out-of-period date can be changed without loading unauthorized resources',
+    (tester) async {
+      final service = FakeExecution()..failEntry = true;
+      await showWizard(tester, service);
+      expect(service.requests.length, 1);
+      expect(find.byType(StepLabor), findsNothing);
+      service.failEntry = false;
+      await tester.tap(find.byKey(const ValueKey('choose-report-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Error loading report'), findsNothing);
+      expect(find.byType(StepLabor), findsOneWidget);
+      expect(service.requests.where((r) => r.startsWith('entry:')).length, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Foreman saves only selected section and preserves signature/evidence',
@@ -291,9 +400,14 @@ void main() {
     },
   );
 
-  testWidgets('Foreman crew reports retain automatic labor breaks', (tester) async {
+  testWidgets('Foreman crew reports retain automatic labor breaks', (
+    tester,
+  ) async {
     await showWizard(tester, FakeExecution());
-    expect(tester.widget<StepLabor>(find.byType(StepLabor)).explicitBreaks, isFalse);
+    expect(
+      tester.widget<StepLabor>(find.byType(StepLabor)).explicitBreaks,
+      isFalse,
+    );
   });
 
   testWidgets(
@@ -323,28 +437,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('retry after first save failure reuses the created server section', (tester) async {
-    final service = FakeExecution()..sectionExists = false..failSave = true;
-    await showWizard(tester, service);
-    await tester.enterText(find.byKey(const ValueKey('section-notes')), 'Primer borrador');
-    await tester.tap(find.text('Save Draft'));
-    await tester.pumpAndSettle();
-    expect(service.opens, 1);
-    service.failSave = false;
-    await tester.tap(find.text('Save Draft'));
-    await tester.pumpAndSettle();
-    expect(service.opens, 1);
-    expect(service.saved.single['notes'], 'Primer borrador');
-  });
+  testWidgets(
+    'retry after first save failure reuses the created server section',
+    (tester) async {
+      final service = FakeExecution()
+        ..sectionExists = false
+        ..failSave = true;
+      await showWizard(tester, service);
+      await tester.enterText(
+        find.byKey(const ValueKey('section-notes')),
+        'Primer borrador',
+      );
+      await tester.tap(find.text('Save Draft'));
+      await tester.pumpAndSettle();
+      expect(service.opens, 1);
+      service.failSave = false;
+      await tester.tap(find.text('Save Draft'));
+      await tester.pumpAndSettle();
+      expect(service.opens, 1);
+      expect(service.saved.single['notes'], 'Primer borrador');
+    },
+  );
 
-  testWidgets('pending evidence upload blocks saving and scope changes', (tester) async {
+  testWidgets('pending evidence upload blocks saving and scope changes', (
+    tester,
+  ) async {
     final service = FakeExecution();
     await showWizard(tester, service);
     final review = tester.widget<StepReviewSign>(find.byType(StepReviewSign));
     review.onUploadStateChanged!(true);
     await tester.pump();
     expect(find.text('Save Draft'), findsNothing);
-    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('report-date'))).onPressed, isNull);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const ValueKey('report-date')))
+          .onPressed,
+      isNull,
+    );
     await review.onSubmit();
     expect(service.saved, isEmpty);
     review.onUploadStateChanged!(false);

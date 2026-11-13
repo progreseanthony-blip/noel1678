@@ -22,6 +22,7 @@ import '../widgets/crew_report_review_dialog.dart';
 class DailyReportWizardPage extends ConsumerStatefulWidget {
   final String projectId;
   final String? reportId;
+  final String? initialDate;
   final DailyExecutionService? executionService;
   final AccessContext? accessContext;
 
@@ -29,6 +30,7 @@ class DailyReportWizardPage extends ConsumerStatefulWidget {
     super.key,
     required this.projectId,
     this.reportId,
+    this.initialDate,
     this.executionService,
     this.accessContext,
   });
@@ -133,7 +135,7 @@ class _DailyReportWizardPageState extends ConsumerState<DailyReportWizardPage> {
           widget.accessContext ??
           await AccessService(Supabase.instance.client).load();
       await _loadDate(
-        DateTime.now().toIso8601String().split('T')[0],
+        widget.initialDate ?? DateTime.now().toIso8601String().split('T')[0],
         reportId: widget.reportId,
       );
     } catch (e) {
@@ -1101,6 +1103,33 @@ class _DailyReportWizardPageState extends ConsumerState<DailyReportWizardPage> {
                 _error!,
                 style: GoogleFonts.manrope(color: AppTheme.slate500),
               ),
+              if (widget.reportId == null) ...[
+                const SizedBox(height: 16),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'The report date must be within your project assignment period. '
+                    'Foremen also need a crew assignment for that date.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('choose-report-date'),
+                  onPressed: () async {
+                    final date = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime.now(),
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (date != null && mounted) {
+                      await _loadDate(date.toIso8601String().split('T')[0]);
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_month),
+                  label: const Text('Choose another report date'),
+                ),
+              ],
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: _initialize,

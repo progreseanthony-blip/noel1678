@@ -1,5 +1,6 @@
 -- Run ONLY in an isolated database with the project schema + all three access/execution migrations.
 -- All fixture data and test helpers are rolled back.
+-- Memberships must cover both the relative execution fixture and the fixed payroll week.
 \set ON_ERROR_STOP on
 BEGIN;
 -- Schema-only restores may omit Supabase's default API grants.
@@ -43,7 +44,7 @@ INSERT INTO public.project_labor(id,project_id,role_name) VALUES
 INSERT INTO public.daily_reports(id,project_id,supervisor_id,report_date) VALUES
  ('80000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001',current_date);
 INSERT INTO public.project_labor_assignments(project_labor_id,worker_id,start_date,end_date) VALUES
- ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',current_date-2,current_date+30);
+ ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',least(current_date-2,DATE '2026-11-02'),current_date+30);
 INSERT INTO public.machinery(id,description) VALUES('60000000-0000-0000-0000-000000000001','Test machine');
 INSERT INTO public.materials(id,description) VALUES('60000000-0000-0000-0000-000000000002','Test material');
 INSERT INTO public.project_machinery(id,project_id,machinery_name,machinery_id) VALUES
@@ -51,17 +52,17 @@ INSERT INTO public.project_machinery(id,project_id,machinery_name,machinery_id) 
 INSERT INTO public.project_materials(id,project_id,material_name,material_id) VALUES
  ('70000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','Planned material','60000000-0000-0000-0000-000000000002');
 INSERT INTO public.project_members(project_id,profile_id,responsibility,valid_from) VALUES
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','Supervisor',current_date-2),
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','Foreman',current_date-2),
- ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','Foreman',current_date-2);
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','Supervisor',least(current_date-2,DATE '2026-11-02')),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','Foreman',least(current_date-2,DATE '2026-11-02')),
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','Foreman',least(current_date-2,DATE '2026-11-02'));
 INSERT INTO public.project_crews(id,project_id,name) VALUES
  ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','Crew A'),
  ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','Crew B');
 INSERT INTO public.crew_leaders(crew_id,profile_id,valid_from) VALUES
- ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',current_date-2),
- ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000005',current_date-2);
+ ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',least(current_date-2,DATE '2026-11-02')),
+ ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000005',least(current_date-2,DATE '2026-11-02'));
 INSERT INTO public.crew_members(crew_id,worker_id,valid_from,valid_until) VALUES
- ('50000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',current_date-2,current_date+30);
+ ('50000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',least(current_date-2,DATE '2026-11-02'),current_date+30);
 SELECT pg_temp.denied($q$INSERT INTO public.crew_members(crew_id,worker_id,valid_until) VALUES
  ('50000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',current_date+3)$q$,'overlapping crew membership');
 
@@ -71,9 +72,9 @@ INSERT INTO public.machinery_inspections(id,project_machinery_id,internal_id,rec
  VALUES('71000000-0000-0000-0000-000000000002','70000000-0000-0000-0000-000000000001','UNIT-2',current_date-1);
 INSERT INTO public.workers(id,full_name) VALUES('30000000-0000-0000-0000-000000000002','Second operator');
 INSERT INTO public.project_labor_assignments(project_labor_id,worker_id,start_date,end_date) VALUES
- ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',current_date-2,current_date+30);
+ ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002',least(current_date-2,DATE '2026-11-02'),current_date+30);
 INSERT INTO public.crew_members(crew_id,worker_id,valid_from,valid_until) VALUES
- ('50000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',current_date-2,current_date+30);
+ ('50000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002',least(current_date-2,DATE '2026-11-02'),current_date+30);
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',true);
 SELECT pg_temp.denied($q$SELECT public.open_daily_report_section('20000000-0000-0000-0000-000000000001',current_date,'50000000-0000-0000-0000-000000000001')$q$,'pending cannot open a section');
