@@ -67,6 +67,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('CONSTRUCTION'), findsOneWidget);
+        expect(find.text('Account settings'), findsOneWidget);
         for (final label in [
           'Projects',
           'Resource Planning',
@@ -80,7 +81,6 @@ void main() {
         for (final label in [
           'Estimates',
           'User Management',
-          'Settings',
           'Billing',
           'Catalogs',
         ]) {
@@ -132,16 +132,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
         expect(find.text('CONSTRUCTION'), findsOneWidget);
+        expect(find.text('Account settings'), findsOneWidget);
         if (role == 'Admin') {
           expect(find.text('Estimates'), findsOneWidget);
           expect(find.text('User Management'), findsOneWidget);
-          expect(find.text('Settings'), findsOneWidget);
         } else {
           expect(find.text('Daily Reports'), findsOneWidget);
           expect(find.text('Labor Cost'), findsOneWidget);
           expect(find.text('Resource Planning'), findsNothing);
           expect(find.text('Estimates'), findsNothing);
-          expect(find.text('Settings'), findsNothing);
         }
         expect(tester.takeException(), isNull);
       },

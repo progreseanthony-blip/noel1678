@@ -109,7 +109,11 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
         children: [
           // Logo header
           Padding(
-            padding: const EdgeInsets.only(top: 32, left: 40, right: 40),
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 32,
+              left: 40,
+              right: 40,
+            ),
             child: Row(
               children: [
                 Container(

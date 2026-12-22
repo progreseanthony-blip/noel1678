@@ -558,7 +558,6 @@ class _UserListPageState extends ConsumerState<UserListPage> {
               ),
               _MobileMoreButton(
                 onEdit: () => _showUserForm(user: user),
-                onDelete: () {},
                 onManageRoles: _showRoleManager,
               ),
             ],
@@ -984,7 +983,6 @@ class _UserListPageState extends ConsumerState<UserListPage> {
                   isActive: (u['access_status'] ?? 'pending').toString().toLowerCase() == 'active',
                   initials: _getInitials(u['name']?.toString() ?? ''),
                   onEdit: () => _showUserForm(user: u),
-                  onDelete: () {},
                 )),
 
           // Pagination
@@ -1147,7 +1145,6 @@ class _UserRow extends StatefulWidget {
   final bool isActive;
   final String initials;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
   const _UserRow({
     required this.name,
@@ -1156,7 +1153,6 @@ class _UserRow extends StatefulWidget {
     required this.isActive,
     required this.initials,
     required this.onEdit,
-    required this.onDelete,
   });
 
   @override
@@ -1313,13 +1309,6 @@ class _UserRowState extends State<_UserRow> {
                         onTap: widget.onEdit,
                         hoverBg: AppTheme.slate200,
                         color: const Color(0xFF475569),
-                      ),
-                      const SizedBox(width: 4),
-                      _HoverIcon(
-                        icon: Icons.delete_outline,
-                        onTap: widget.onDelete,
-                        hoverBg: const Color(0xFFFEF2F2),
-                        color: AppTheme.errorRed,
                       ),
                     ],
                   ),
@@ -1602,12 +1591,10 @@ class _StatCard extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════
 class _MobileMoreButton extends StatelessWidget {
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
   final VoidCallback onManageRoles;
 
   const _MobileMoreButton({
     required this.onEdit,
-    required this.onDelete,
     required this.onManageRoles,
   });
 
@@ -1623,8 +1610,6 @@ class _MobileMoreButton extends StatelessWidget {
         switch (value) {
           case 'edit':
             onEdit();
-          case 'delete':
-            onDelete();
           case 'roles':
             onManageRoles();
         }
@@ -1647,17 +1632,6 @@ class _MobileMoreButton extends StatelessWidget {
               Icon(Icons.admin_panel_settings_outlined, size: 18, color: AppTheme.slate500),
               const SizedBox(width: 8),
               Text('Manage Roles', style: GoogleFonts.manrope(fontSize: 13, fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete_outline, size: 18, color: AppTheme.errorRed),
-              const SizedBox(width: 8),
-              Text('Delete User', style: GoogleFonts.manrope(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.errorRed)),
             ],
           ),
         ),

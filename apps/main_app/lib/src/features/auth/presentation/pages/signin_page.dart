@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:noel_core/noel_core.dart';
+import 'package:noel_data/noel_data.dart'
+    show AuthException, PasswordRecoveryService, Supabase;
+import '../widgets/password_recovery_dialog.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
@@ -20,6 +21,28 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   bool _rememberDevice = false;
   String? _errorMessage;
 
+  Future<void> _forgotPassword() async {
+    final recovery = PasswordRecoveryService(Supabase.instance.client.auth);
+    final email = await showDialog<String>(
+      context: context,
+      useSafeArea: false,
+      barrierDismissible: false,
+      builder: (_) => PasswordRecoveryDialog(
+        initialEmail: _emailController.text.trim(),
+        recovery: recovery,
+      ),
+    );
+    if (!mounted || email == null) return;
+    _emailController.text = email;
+    _passwordController.clear();
+    setState(() => _errorMessage = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Password updated. Sign in with your new password.'),
+      ),
+    );
+  }
+
   void _signIn() async {
     setState(() {
       _isLoading = true;
@@ -27,24 +50,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     });
 
     try {
-      debugPrint('Attempting sign in with ${EnvConfig.supabaseUrl}');
       final response = await Supabase.instance.client.auth.signInWithPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
 
-      if (response.user != null && mounted) {
-        debugPrint('Sign in successful for: ${response.user!.email}');
+      if (!mounted) return;
+      if (response.user != null) {
         context.go('/');
       } else {
-        debugPrint('Sign in failed: No user returned');
+        setState(() => _errorMessage = 'Could not sign in. Try again.');
       }
     } on AuthException catch (e) {
-      debugPrint('AuthException: ${e.message}');
-      setState(() => _errorMessage = e.message);
-    } catch (e) {
-      debugPrint('Unexpected error during sign in: $e');
-      setState(() => _errorMessage = 'Error inesperado: ${e.toString()}');
+      if (mounted) setState(() => _errorMessage = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _errorMessage = 'Could not sign in. Try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -88,10 +108,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         children: [
           // Logo header
           Padding(
-            padding: const EdgeInsets.only(top: 32, left: 40, right: 40),
-            child: Row(
-              children: [
-                Container(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 32,
+              left: 40,
+              right: 40,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -109,18 +133,19 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                     children: [
                       Icon(Icons.golf_course, color: AppTheme.primaryGreen, size: 24),
                       const SizedBox(width: 10),
-                      Text(
-                        'Global Golf Construction',
-                        style: GoogleFonts.manrope(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.slate900,
+                      Flexible(
+                        child: Text(
+                          'Global Golf Construction',
+                          style: GoogleFonts.manrope(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.slate900,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
             ),
           ),
 
@@ -219,14 +244,17 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                               color: AppTheme.slate700,
                             ),
                           ),
-                          GestureDetector(
-                            onTap: () {},
-                            child: Text(
-                              'Forgot password?',
-                              style: GoogleFonts.manrope(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.primaryGreen,
+                          Flexible(
+                            child: TextButton(
+                              onPressed: _isLoading ? null : _forgotPassword,
+                              child: Text(
+                                'Forgot password?',
+                                style: GoogleFonts.manrope(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.secondary,
+                                  decoration: TextDecoration.underline,
+                                ),
                               ),
                             ),
                           ),
@@ -271,11 +299,13 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            'Remember this device for 30 days',
-                            style: GoogleFonts.manrope(
-                              fontSize: 13,
-                              color: AppTheme.slate500,
+                          Flexible(
+                            child: Text(
+                              'Remember this device for 30 days',
+                              style: GoogleFonts.manrope(
+                                fontSize: 13,
+                                color: AppTheme.slate500,
+                              ),
                             ),
                           ),
                         ],
@@ -303,9 +333,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                               : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      'Sign In to Dashboard',
-                                      style: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w700),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'Sign In to Dashboard',
+                                          style: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
                                     const Icon(Icons.arrow_forward, size: 18),
@@ -321,8 +356,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                         decoration: const BoxDecoration(
                           border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
                           children: [
                             Text(
                               "Don't have an account yet? ",

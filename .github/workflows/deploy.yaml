@@ -76,6 +76,11 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
+      - name: Deploy Account Deletion Edge Function
+        run: supabase functions deploy delete-account --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
       - name: Deploy Email Edge Function
         run: supabase functions deploy send-document-email --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
         env:

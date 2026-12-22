@@ -6,6 +6,7 @@ export 'src/services/access_service.dart';
 export 'src/remote/supabase_client.dart';
 export 'src/local/app_database.dart';
 export 'src/services/auth_service.dart';
+export 'src/services/password_recovery_service.dart';
 export 'src/services/user_service.dart';
 export 'src/services/quotes_service.dart';
 export 'src/services/catalogs_service.dart';

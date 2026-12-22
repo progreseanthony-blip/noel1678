@@ -4,6 +4,8 @@ import 'package:noel_core/noel_core.dart';
 import 'package:noel_ui_components/noel_ui_components.dart';
 import 'package:noel_data/noel_data.dart';
 
+import '../../features/auth/presentation/widgets/delete_account_dialog.dart';
+
 class Sidebar extends StatefulWidget {
   final String userName;
   final String userEmail;
@@ -202,15 +204,13 @@ class _SidebarState extends State<Sidebar> {
     ),
     child: Column(
       children: [
-        if (includeSettings) ...[
-          _NavItem(
-            icon: Icons.settings_outlined,
-            label: 'Settings',
-            isActive: false,
-            onTap: () {},
-          ),
-          const SizedBox(height: 12),
-        ],
+        _NavItem(
+          icon: Icons.settings_outlined,
+          label: 'Account settings',
+          isActive: false,
+          onTap: () => showAccountSettings(context),
+        ),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(

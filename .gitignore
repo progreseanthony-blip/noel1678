@@ -47,3 +47,6 @@ apps/main_app/pubspec.lock
 packages/core/pubspec.lock
 packages/data/pubspec.lock
 packages/ui_components/pubspec.lock
+
+# Project Brain (local)
+/knowledge/

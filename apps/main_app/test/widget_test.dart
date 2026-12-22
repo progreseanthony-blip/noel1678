@@ -1,30 +1,56 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:noel_app/src/features/auth/presentation/pages/signin_page.dart';
+import 'package:noel_data/noel_data.dart';
 
-import 'package:noel_app/main.dart';
+class _MemoryStorage implements GotrueAsyncStorage {
+  @override
+  Future<String?> getItem({required String key}) async => null;
+  @override
+  Future<void> removeItem({required String key}) async {}
+  @override
+  Future<void> setItem({required String key, required String value}) async {}
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await Supabase.initialize(
+      url: 'https://example.invalid',
+      anonKey: 'test',
+      authOptions: FlutterAuthClientOptions(
+        pkceAsyncStorage: _MemoryStorage(),
+        autoRefreshToken: false,
+        detectSessionInUri: false,
+        localStorage: const EmptyLocalStorage(),
+        authFlowType: AuthFlowType.implicit,
+      ),
+    );
+  });
+  tearDownAll(() => Supabase.instance.dispose());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('Sign-in opens recovery with the editable login email', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: SignInPage())),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, ' crew@example.test ');
+    final forgot = find.text('Forgot password?');
+    await tester.ensureVisible(forgot);
+    await tester.tap(forgot);
+    await tester.pumpAndSettle();
+    expect(find.text('Send code'), findsOneWidget);
+    expect(find.text('crew@example.test'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'changed@example.test');
+    expect(find.text('changed@example.test'), findsOneWidget);
   });
 }
